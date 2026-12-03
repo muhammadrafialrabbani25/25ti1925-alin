@@ -40,6 +40,8 @@ pub struct GameEngine {
     player_vel: Vec2,
     trainer_pos: Vec2,
     trainer_dir: Vec2,
+    patrol_points: [Vec2; 2],
+    patrol_target: usize,
     spotted: bool,
     input_mask: u8,
 }
@@ -48,12 +50,16 @@ pub struct GameEngine {
 impl GameEngine {
     #[wasm_bindgen(constructor)]
     pub fn new(pos_x: f32, pos_y: f32) -> Self {
+        let p1 = Vec2::new(176.0, 96.0);
+        let p2 = Vec2::new(112.0, 96.0);
         let mut engine = Self {
             buffer: vec![0; WIDTH * HEIGHT * 4],
             player_pos: Vec2::new(pos_x, pos_y),
             player_vel: Vec2::new(0.0, 0.0),
-            trainer_pos: Vec2::new(176.0, 96.0),
+            trainer_pos: p1,
             trainer_dir: Vec2::new(-1.0, 0.0),
+            patrol_points: [p1, p2],
+            patrol_target: 1,
             spotted: false,
             input_mask: 0,
         };
@@ -117,6 +123,8 @@ impl GameEngine {
         }
         self.player_pos = next;
 
+        self.update_trainer_patrol();
+
         self.spotted = trainer_can_see(
             self.trainer_pos,
             self.trainer_dir,
@@ -125,6 +133,27 @@ impl GameEngine {
             60.0,
         );
         self.render();
+    }
+
+    fn update_trainer_patrol(&mut self) {
+        const PATROL_SPEED: f32 = 0.6;
+        let target = self.patrol_points[self.patrol_target];
+        let to_target = target.sub(self.trainer_pos);
+        let dist = to_target.norm();
+
+        if dist <= PATROL_SPEED {
+            self.trainer_pos = target;
+            self.patrol_target = 1 - self.patrol_target;
+            let next_target = self.patrol_points[self.patrol_target];
+            let next_dir = next_target.sub(self.trainer_pos).normalize();
+            if next_dir.norm() > 0.0 {
+                self.trainer_dir = next_dir;
+            }
+        } else {
+            let dir = to_target.normalize();
+            self.trainer_dir = dir;
+            self.trainer_pos = self.trainer_pos.add(dir.scale(PATROL_SPEED));
+        }
     }
 
     fn tile_at(&self, px: f32, py: f32) -> u8 {
