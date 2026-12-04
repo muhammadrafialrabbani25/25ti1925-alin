@@ -11,7 +11,9 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Wind Zone / Arus Sungai
+const WIND_FORCE: Vec2 = Vec2 { x: 0.75, y: 0.0 };
+
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -20,8 +22,8 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 1, 1, 0, 3, 3, 3, 3, 3, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 3, 3, 3, 3, 3, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -108,6 +110,9 @@ impl GameEngine {
                 let target = input.normalize().scale(1.6);
                 self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
             }
+        } else if tile == 3 {
+            let base_vel = input.normalize().scale(1.5);
+            self.player_vel = base_vel.add(WIND_FORCE);
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
@@ -192,12 +197,22 @@ impl GameEngine {
     fn render(&mut self) {
         for ty in 0..10 {
             for tx in 0..15 {
-                let c = match MAP[ty][tx] {
+                let tile = MAP[ty][tx];
+                let c = match tile {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [60, 155, 215, 255],
                     _ => [130, 200, 100, 255],
                 };
-                self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
+                let base_x = tx as i32 * 16;
+                let base_y = ty as i32 * 16;
+                self.draw_rect(base_x, base_y, 16, 16, c);
+                if tile == 3 {
+                    // Indikator arah dorong vektor angin/arus w = (0.75, 0.0) ke kanan
+                    self.draw_rect(base_x + 3, base_y + 7, 8, 2, [210, 245, 255, 255]);
+                    self.draw_rect(base_x + 10, base_y + 5, 2, 6, [210, 245, 255, 255]);
+                    self.draw_rect(base_x + 12, base_y + 7, 2, 2, [210, 245, 255, 255]);
+                }
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
